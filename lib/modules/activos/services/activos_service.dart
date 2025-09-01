@@ -67,4 +67,15 @@ class ActivosService {
     }
     return ResponseServicesModel(success: true, data: resp.data);
   }
+
+  Future<ResponseServicesModel> getActivoByQrId(String qrId) async {
+    final resp = await _requestClient.get(
+      endPoint: '${Environment.baseApiUrl}inventario/activoByQr/$qrId',
+    );
+    if (!resp.status) {
+      return ResponseServicesModel(success: false, message: resp.message);
+    }
+    final activo = ActivoResponse.fromJson(resp.data);
+    return ResponseServicesModel(success: true, data: activo);
+  }
 }

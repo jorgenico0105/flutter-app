@@ -38,14 +38,20 @@ class _InventarioDetailScreenState extends State<InventarioDetailScreen> {
   }
 
   Future<void> _generateReport() async {
-    final inventario = context.read<InventarioDetailCubit>().state.inventarioDetail;
+    final inventario = context
+        .read<InventarioDetailCubit>()
+        .state
+        .inventarioDetail;
     if (inventario != null) {
       context.read<InventarioFinalizeCubit>().getReporte(inventario.invId);
     }
   }
 
   Future<void> _continueInventory() async {
-    final inventario = context.read<InventarioDetailCubit>().state.inventarioDetail;
+    final inventario = context
+        .read<InventarioDetailCubit>()
+        .state
+        .inventarioDetail;
     if (inventario != null) {
       final continueInv = PostInvResponse(
         msg: "Continuando inventario",
@@ -125,106 +131,49 @@ class _InventarioDetailScreenState extends State<InventarioDetailScreen> {
         ],
         child: BlocBuilder<InventarioDetailCubit, InventarioDetailState>(
           builder: (context, state) {
-          if (state.status == InventarioDetailStatus.loading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (state.status == InventarioDetailStatus.failure) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text(
-                    state.error ?? 'Error obteniendo los datos',
-                    style: const TextStyle(fontSize: 16),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _load,
-                    child: const Text('Reintentar'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          final inventario = state.inventarioDetail;
-          if (inventario == null) {
-            return const Center(child: Text('Sin datos del inventario'));
-          }
-
-          final isAbierto = inventario.invEstado.toUpperCase().startsWith('A');
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Inventario Info Card
-                Card(
-                  elevation: 4,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                Environment.agenciasMap[inventario
-                                        .invAgencia] ??
-                                    'Agencia ${inventario.invAgencia}',
-                                style: Theme.of(context).textTheme.headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isAbierto ? Colors.red : Colors.green,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                isAbierto ? 'Abierto' : 'Cerrado',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        _buildInfoRow('ID Inventario', inventario.invId),
-                        _buildInfoRow(
-                          'Iniciado por',
-                          inventario.invInitiatedBy,
-                        ),
-                        _buildInfoRow(
-                          'Fecha de inicio',
-                          _formatDate(inventario.invInitiatedAt),
-                        ),
-                        _buildInfoRow(
-                          'Activos inventariados',
-                          '${inventario.activos.length}',
-                        ),
-                      ],
+            if (state.status == InventarioDetailStatus.loading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (state.status == InventarioDetailStatus.failure) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 64,
+                      color: Colors.red,
                     ),
-                  ),
+                    const SizedBox(height: 16),
+                    Text(
+                      state.error ?? 'Error obteniendo los datos',
+                      style: const TextStyle(fontSize: 16),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _load,
+                      child: const Text('Reintentar'),
+                    ),
+                  ],
                 ),
+              );
+            }
 
-                const SizedBox(height: 16),
+            final inventario = state.inventarioDetail;
+            if (inventario == null) {
+              return const Center(child: Text('Sin datos del inventario'));
+            }
 
-                if (isAbierto)
+            final isAbierto = inventario.invEstado.toUpperCase().startsWith(
+              'A',
+            );
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Card(
                     elevation: 4,
                     shape: RoundedRectangleBorder(
@@ -233,111 +182,178 @@ class _InventarioDetailScreenState extends State<InventarioDetailScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.play_arrow,
-                            size: 48,
-                            color: Colors.green,
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Inventario en progreso',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Puedes continuar inventariando activos',
-                            style: TextStyle(fontSize: 14, color: Colors.grey),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  Environment.agenciasMap[inventario
+                                          .invAgencia] ??
+                                      'Agencia ${inventario.invAgencia}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isAbierto ? Colors.red : Colors.green,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  isAbierto ? 'Abierto' : 'Cerrado',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: _continueInventory,
-                            icon: const Icon(Icons.inventory),
-                            label: const Text('Continuar Inventario'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(double.infinity, 45),
-                            ),
+                          _buildInfoRow('ID Inventario', inventario.invId),
+                          _buildInfoRow(
+                            'Iniciado por',
+                            inventario.invInitiatedBy,
+                          ),
+                          _buildInfoRow(
+                            'Fecha de inicio',
+                            _formatDate(inventario.invInitiatedAt),
+                          ),
+                          _buildInfoRow(
+                            'Activos inventariados',
+                            '${inventario.activos.length}',
                           ),
                         ],
                       ),
                     ),
                   ),
 
-                if (isAbierto) const SizedBox(height: 16),
+                  const SizedBox(height: 16),
 
-                Card(
-                  elevation: 4,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: double.infinity,
+                  if (isAbierto)
+                    Card(
+                      elevation: 4,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).primaryColor.withValues(alpha: 0.1),
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(12),
-                          ),
-                        ),
-                        child: Row(
+                        child: Column(
                           children: [
-                            const Icon(Icons.inventory_2_outlined),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Activos Inventariados (${inventario.activos.length})',
-                              style: const TextStyle(
+                            const Icon(
+                              Icons.play_arrow,
+                              size: 48,
+                              color: Colors.green,
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Inventario en progreso',
+                              style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Puedes continuar inventariando activos',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.grey,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: _continueInventory,
+                              icon: const Icon(Icons.inventory),
+                              label: const Text('Continuar Inventario'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.green,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(double.infinity, 45),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      if (inventario.activos.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(32),
-                          child: Column(
+                    ),
+
+                  if (isAbierto) const SizedBox(height: 16),
+
+                  Card(
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).primaryColor.withValues(alpha: 0.1),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(12),
+                            ),
+                          ),
+                          child: Row(
                             children: [
-                              Icon(
-                                Icons.inventory_2_outlined,
-                                size: 48,
-                                color: Colors.grey,
+                              const Icon(Icons.inventory_2_outlined),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Activos Inventariados (${inventario.activos.length})',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                              SizedBox(height: 8),
-                              Text('No hay activos en este inventario'),
                             ],
                           ),
-                        )
-                      else
-                        ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(16),
-                          itemCount: inventario.activos.length,
-                          itemBuilder: (context, index) {
-                            final activo = inventario.activos[index];
-                            return _ActivoCard(
-                              activo: activo,
-                              onTap: () =>
-                                  context.push('/activo/${activo.aId}'),
-                            );
-                          },
                         ),
-                    ],
+                        if (inventario.activos.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.inventory_2_outlined,
+                                  size: 48,
+                                  color: Colors.grey,
+                                ),
+                                SizedBox(height: 8),
+                                Text('No hay activos en este inventario'),
+                              ],
+                            ),
+                          )
+                        else
+                          ListView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(16),
+                            itemCount: inventario.activos.length,
+                            itemBuilder: (context, index) {
+                              final activo = inventario.activos[index];
+                              return _ActivoCard(
+                                activo: activo,
+                                onTap: () =>
+                                    context.push('/activo/${activo.aId}'),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          );
+                ],
+              ),
+            );
           },
         ),
       ),

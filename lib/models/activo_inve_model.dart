@@ -52,11 +52,13 @@ class ActivoInventarioForm {
   final int? idActivo;
   final String? comment;
   final bool? changeState;
+  final bool? isLost;
   final String? qrId;
   ActivoInventarioForm({
     this.idInv,
     this.idActivo,
     this.comment,
+    this.isLost,
     this.changeState,
     this.qrId,
   });
@@ -64,6 +66,7 @@ class ActivoInventarioForm {
     "id_inv": idInv,
     "id_activo": idActivo,
     "comment": comment,
+    "is_lost": isLost,
     "change_state": changeState,
     "qr_id": qrId,
   };
@@ -71,6 +74,7 @@ class ActivoInventarioForm {
     int? idInv,
     int? idActivo,
     String? comment,
+    bool? isLost,
     bool? changeState,
     String? qrId,
   }) {
@@ -79,6 +83,7 @@ class ActivoInventarioForm {
       idActivo: idActivo ?? this.idActivo,
       comment: comment ?? this.comment,
       changeState: changeState ?? this.changeState,
+      isLost: isLost ?? this.isLost,
       qrId: qrId ?? this.qrId,
     );
   }

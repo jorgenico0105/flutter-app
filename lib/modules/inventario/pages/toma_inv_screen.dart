@@ -5,6 +5,7 @@ import 'package:app_inventario/models/activos_list_model.dart';
 import 'package:app_inventario/models/post_invt_model.dart';
 import 'package:app_inventario/modules/activos/cubits/activo_update/activo_update_cubit.dart';
 import 'package:app_inventario/modules/activos/cubits/activos_list/activos_list_cubit.dart';
+import 'package:app_inventario/modules/activos/services/activos_service.dart';
 import 'package:app_inventario/modules/inventario/cubits/activo_inventariar/activo_inventariar_cubit.dart';
 import 'package:app_inventario/modules/inventario/cubits/inventario_finalize/inventario_finalize_cubit.dart';
 import 'package:app_inventario/modules/inventario/cubits/inventario_list/inventario_list_cubit.dart';
@@ -35,10 +36,12 @@ class _TomaInvScreenState extends State<TomaInvScreen> {
   final Set<String> _inventariadosIds = <String>{};
   final TextEditingController _commentController = TextEditingController();
   bool _changeState = false;
+  final bool _isLostActivo = false;
   EstadoFisico? _stateF;
   EstadoActivo? _estadoActivo;
   UsuariosResponse? _selectedUser;
   bool _isProcessing = false;
+  final _activosService = ActivosService();
 
   List<EstadoFisico> estadoFisico = [
     EstadoFisico(e: 'R', t: 'Regular'),
@@ -493,12 +496,14 @@ class _TomaInvScreenState extends State<TomaInvScreen> {
                                               activoId,
                                               cubit.state.updateForm!,
                                             );
+                                            cubit.reset();
                                           }
                                           context
                                               .read<ActivoInventariarCubit>()
                                               .setActivoInventarioForm(
                                                 idInv: inventarioId,
                                                 idActivo: activoId,
+                                                isLost: _isLostActivo,
                                                 comment: _commentController.text
                                                     .trim(),
                                                 changeState: _changeState,
@@ -574,11 +579,7 @@ class _TomaInvScreenState extends State<TomaInvScreen> {
           }
         } else {
           if (mounted) {
-            CustomToast.showToast(
-              context: context,
-              texto: 'El código QR no corresponde a este activo',
-              tipo: TiposAlertas.error,
-            );
+            await _showIncorrectQrInfo(scannedId);
           }
         }
       }
@@ -735,102 +736,147 @@ class _TomaInvScreenState extends State<TomaInvScreen> {
                               itemCount: nonInventariedActivos.length,
                               itemBuilder: (context, index) {
                                 final activo = nonInventariedActivos[index];
-                                //final String urlImg =
-                                //  '${Environment.imgsApiUrl}/${activo.urlImg.toString()}';
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 12.0),
-                                  elevation: 2,
-                                  child: ListTile(
-                                    contentPadding: const EdgeInsets.all(16.0),
-                                    leading: Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: Colors.grey[300]!,
-                                          width: 1,
-                                        ),
-                                      ),
-                                      // child: ClipRRect(
-                                      //   borderRadius: BorderRadius.circular(7),
-                                      //   child:
-                                      //       activo.urlImg != null &&
-                                      //           activo.urlImg!.isNotEmpty
-                                      //       ? Image.network(
-                                      //           urlImg,
-                                      //           fit: BoxFit.cover,
-                                      //           loadingBuilder: (context, child, loadingProgress) {
-                                      //             if (loadingProgress == null) {
-                                      //               return child;
-                                      //             }
-                                      //             return Container(
-                                      //               color: Colors.grey[100],
-                                      //               child: Center(
-                                      //                 child: SizedBox(
-                                      //                   width: 20,
-                                      //                   height: 20,
-                                      //                   child: CircularProgressIndicator(
-                                      //                     strokeWidth: 2,
-                                      //                     value:
-                                      //                         loadingProgress
-                                      //                                 .expectedTotalBytes !=
-                                      //                             null
-                                      //                         ? loadingProgress
-                                      //                                   .cumulativeBytesLoaded /
-                                      //                               loadingProgress
-                                      //                                   .expectedTotalBytes!
-                                      //                         : null,
-                                      //                   ),
-                                      //                 ),
-                                      //               ),
-                                      //             );
-                                      //           },
-                                      //         )
-                                      //       : Container(
-                                      //           color: Colors.grey[100],
-                                      //           child: Icon(
-                                      //             Icons.inventory_2_outlined,
-                                      //             color: Colors.grey[400],
-                                      //             size: 24,
-                                      //           ),
-                                      //         ),
-                                      // ),
+
+                                return Dismissible(
+                                  key: Key('activo_${activo.id}'),
+                                  direction: DismissDirection.endToStart,
+                                  confirmDismiss: (direction) async {
+                                    if (direction ==
+                                        DismissDirection.endToStart) {
+                                      await _handleNovedadAction(activo);
+                                    }
+                                    return false;
+                                  },
+                                  background: Container(
+                                    alignment: Alignment.centerRight,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
                                     ),
-                                    title: Text(
-                                      activo.name ?? 'Sin nombre',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
-                                      ),
+                                    margin: const EdgeInsets.only(bottom: 12.0),
+                                    decoration: BoxDecoration(
+                                      color: Colors.orange,
+                                      borderRadius: BorderRadius.circular(8),
                                     ),
-                                    subtitle: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                    child: const Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Código: ${activo.codContabilidad ?? 'N/A'}',
+                                        Icon(
+                                          Icons.warning_rounded,
+                                          color: Colors.white,
+                                          size: 24,
                                         ),
+                                        SizedBox(height: 4),
                                         Text(
-                                          'Estado: ${activo.estado?.name ?? 'N/A'}',
+                                          'Novedad',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
                                         ),
                                       ],
                                     ),
-                                    trailing: IconButton(
-                                      onPressed: _isProcessing
-                                          ? null
-                                          : () => _scanAndCompare(activo),
-                                      icon: Icon(
-                                        Icons.qr_code_scanner,
-                                        color: _isProcessing
-                                            ? Colors.grey
-                                            : colorSeed,
-                                        size: 28,
+                                  ),
+                                  child: Card(
+                                    margin: const EdgeInsets.only(bottom: 12.0),
+                                    elevation: 2,
+                                    child: ListTile(
+                                      contentPadding: const EdgeInsets.all(
+                                        16.0,
                                       ),
-                                      tooltip: _isProcessing
-                                          ? 'Procesando...'
-                                          : 'Escanear QR',
+                                      leading: Container(
+                                        width: 48,
+                                        height: 48,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.grey[300]!,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        // child: ClipRRect(
+                                        //   borderRadius: BorderRadius.circular(7),
+                                        //   child:
+                                        //       activo.urlImg != null &&
+                                        //           activo.urlImg!.isNotEmpty
+                                        //       ? Image.network(
+                                        //           urlImg,
+                                        //           fit: BoxFit.cover,
+                                        //           loadingBuilder: (context, child, loadingProgress) {
+                                        //             if (loadingProgress == null) {
+                                        //               return child;
+                                        //             }
+                                        //             return Container(
+                                        //               color: Colors.grey[100],
+                                        //               child: Center(
+                                        //                 child: SizedBox(
+                                        //                   width: 20,
+                                        //                   height: 20,
+                                        //                   child: CircularProgressIndicator(
+                                        //                     strokeWidth: 2,
+                                        //                     value:
+                                        //                         loadingProgress
+                                        //                                 .expectedTotalBytes !=
+                                        //                             null
+                                        //                         ? loadingProgress
+                                        //                                   .cumulativeBytesLoaded /
+                                        //                               loadingProgress
+                                        //                                   .expectedTotalBytes!
+                                        //                         : null,
+                                        //                   ),
+                                        //                 ),
+                                        //               ),
+                                        //             );
+                                        //           },
+                                        //         )
+                                        //       : Container(
+                                        //           color: Colors.grey[100],
+                                        //           child: Icon(
+                                        //             Icons.inventory_2_outlined,
+                                        //             color: Colors.grey[400],
+                                        //             size: 24,
+                                        //           ),
+                                        //         ),
+                                        // ),
+                                      ),
+                                      title: Text(
+                                        activo.name ?? 'Sin nombre',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                      subtitle: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Código: ${activo.codContabilidad ?? 'N/A'}',
+                                          ),
+                                          Text(
+                                            'Estado: ${activo.estado?.name ?? 'N/A'}',
+                                          ),
+                                        ],
+                                      ),
+                                      trailing: IconButton(
+                                        onPressed: _isProcessing
+                                            ? null
+                                            : () => _scanAndCompare(activo),
+                                        icon: Icon(
+                                          Icons.qr_code_scanner,
+                                          color: _isProcessing
+                                              ? Colors.grey
+                                              : colorSeed,
+                                          size: 28,
+                                        ),
+                                        tooltip: _isProcessing
+                                            ? 'Procesando...'
+                                            : 'Escanear QR',
+                                      ),
                                     ),
                                   ),
                                 );
@@ -845,72 +891,89 @@ class _TomaInvScreenState extends State<TomaInvScreen> {
                 child: SizedBox(
                   width: double.infinity,
                   height: 56,
-                  child: BlocConsumer<InventarioFinalizeCubit, InventarioFinalizeState>(
-                    listener: (context, finalizeState) {
-                      if (finalizeState.finalizeStatus == FinInventarioStatus.success) {
-                        CustomToast.showToast(
-                          context: context,
-                          texto: 'Inventario finalizado correctamente',
-                          tipo: TiposAlertas.success,
-                        );
-                        
-                        // Actualizar la lista de inventarios y navegar de regreso
-                        final usuario = UsuarioPreferences.getUsuario();
-                        context.read<InventarioListCubit>().getInventarios(usuario.codigo);
-                        context.go('/inventarios');
-                      } else if (finalizeState.finalizeStatus == FinInventarioStatus.failure) {
-                        CustomToast.showToast(
-                          context: context,
-                          texto: finalizeState.error ?? 'Error al finalizar inventario',
-                          tipo: TiposAlertas.error,
-                        );
-                      }
-                    },
-                    builder: (context, finalizeState) {
-                      final isLoading = finalizeState.finalizeStatus == FinInventarioStatus.loading;
-                      
-                      return ElevatedButton(
-                        onPressed: isLoading
-                            ? null
-                            : () {
-                                final inventarioId = int.tryParse(widget.inventario.data.id) ?? 0;
-                                if (inventarioId > 0) {
-                                  context.read<InventarioFinalizeCubit>().finalizarInventario(inventarioId);
-                                } else {
-                                  CustomToast.showToast(
-                                    context: context,
-                                    texto: 'ID de inventario inválido',
-                                    tipo: TiposAlertas.error,
-                                  );
-                                }
-                              },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: colorSeed,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 4,
-                        ),
-                        child: isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text(
-                                'Finalizar',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                  child:
+                      BlocConsumer<
+                        InventarioFinalizeCubit,
+                        InventarioFinalizeState
+                      >(
+                        listener: (context, finalizeState) {
+                          if (finalizeState.finalizeStatus ==
+                              FinInventarioStatus.success) {
+                            CustomToast.showToast(
+                              context: context,
+                              texto: 'Inventario finalizado correctamente',
+                              tipo: TiposAlertas.success,
+                            );
+
+                            final usuario = UsuarioPreferences.getUsuario();
+                            context.read<InventarioListCubit>().getInventarios(
+                              usuario.codigo,
+                            );
+                            context.go('/inventarios');
+                          } else if (finalizeState.finalizeStatus ==
+                              FinInventarioStatus.failure) {
+                            CustomToast.showToast(
+                              context: context,
+                              texto:
+                                  finalizeState.error ??
+                                  'Error al finalizar inventario',
+                              tipo: TiposAlertas.error,
+                            );
+                          }
+                        },
+                        builder: (context, finalizeState) {
+                          final isLoading =
+                              finalizeState.finalizeStatus ==
+                              FinInventarioStatus.loading;
+
+                          return ElevatedButton(
+                            onPressed: isLoading
+                                ? null
+                                : () {
+                                    final inventarioId =
+                                        int.tryParse(
+                                          widget.inventario.data.id,
+                                        ) ??
+                                        0;
+                                    if (inventarioId > 0) {
+                                      context
+                                          .read<InventarioFinalizeCubit>()
+                                          .finalizarInventario(inventarioId);
+                                    } else {
+                                      CustomToast.showToast(
+                                        context: context,
+                                        texto: 'ID de inventario inválido',
+                                        tipo: TiposAlertas.error,
+                                      );
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colorSeed,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                      );
-                    },
-                  ),
+                              elevation: 4,
+                            ),
+                            child: isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Finalizar',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          );
+                        },
+                      ),
                 ),
               ),
             ],
@@ -918,6 +981,87 @@ class _TomaInvScreenState extends State<TomaInvScreen> {
         );
       },
     );
+  }
+
+  Future<void> _showIncorrectQrInfo(String scannedId) async {
+    try {
+      final response = await _activosService.getActivoByQrId(scannedId);
+
+      if (!mounted) return;
+
+      if (response.success && response.data != null) {
+        final activo = response.data as ActivoResponse;
+        CustomToast.showToast(
+          context: context,
+          texto:
+              'QR incorrecto. Este código pertenece a:\n"${activo.name ?? 'Sin nombre'}" - Código: ${activo.codContabilidad ?? 'N/A'}',
+          tipo: TiposAlertas.error,
+        );
+      } else {
+        CustomToast.showToast(
+          context: context,
+          texto: 'El código QR no corresponde a este activo',
+          tipo: TiposAlertas.error,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      CustomToast.showToast(
+        context: context,
+        texto: 'El código QR no corresponde a este activo',
+        tipo: TiposAlertas.error,
+      );
+    }
+  }
+
+  Future<void> _handleNovedadAction(ActivosListResponse activo) async {
+    if (!mounted) return;
+
+    try {
+      final updateCubit = context.read<ActivoUpdateCubit>();
+      updateCubit.setUpdateInfo(estado: "P");
+      await updateCubit.saveActivoChanges(
+        int.parse(activo.id!),
+        updateCubit.state.updateForm!,
+      );
+      updateCubit.reset();
+      if (!mounted) return;
+
+      final inventarioId = int.parse(widget.inventario.data.id);
+      final activoId = int.parse(activo.id!);
+
+      context.read<ActivoInventariarCubit>().setActivoInventarioForm(
+        idInv: inventarioId,
+        idActivo: activoId,
+        isLost: true,
+        comment: 'Activo marcado como novedad/perdido',
+        changeState: true,
+        qrId: activo.id,
+      );
+
+      if (!mounted) return;
+      await context.read<ActivoInventariarCubit>().inventariarActivo();
+
+      setState(() {
+        _inventariadosIds.add(activo.id!);
+      });
+
+      if (mounted) {
+        CustomToast.showToast(
+          context: context,
+          texto: 'Activo marcado como perdido: ${activo.name ?? 'Sin nombre'}',
+          tipo: TiposAlertas.warning,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        CustomToast.showToast(
+          context: context,
+          texto: 'Error al procesar novedad: ${e.toString()}',
+          tipo: TiposAlertas.error,
+        );
+      }
+    }
   }
 
   @override
